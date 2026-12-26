@@ -1,3 +1,4 @@
+import { PROVIDER_MODELS, isSelectableModel } from './provider-models.js';
 import type { ContainerManager, ContainerStatus } from './container.js';
 import { createEditorInstance, openFileModel, getModelContent, closeFileModel, disposeAll, initMonacoTheme } from './monaco-editor.js';
 import type { AuditLog } from './audit.js';
@@ -12,13 +13,6 @@ function providerEnvKey(provider: string): string {
     default:        return 'ANTHROPIC_API_KEY';
   }
 }
-
-// ─── Provider → models ───────────────────────────────────────────────────────
-const PROVIDER_MODELS: Record<string, string[]> = {
-  anthropic: ['anthropic:claude-opus-4-6', 'anthropic:claude-sonnet-4-6', 'anthropic:claude-haiku-4-5'],
-  openai:    ['openai:gpt-4o', 'openai:gpt-4o-mini', 'openai:o3-mini'],
-  google:    ['google:gemini-2.0-flash', 'google:gemini-2.5-pro'],
-};
 
 const LS_PREFIX = 'clawchef_';
 const PREVIEW_TAB_PATH = '__preview__';
@@ -108,6 +102,11 @@ export class UIManager {
   }
 
   getSavedConfig() {
+    const saved = this.readStoredConfig();
+    return saved && isSelectableModel(saved.provider, saved.model) ? saved : null;
+  }
+
+  private readStoredConfig() {
     const provider = localStorage.getItem(`${LS_PREFIX}provider`);
     const model    = localStorage.getItem(`${LS_PREFIX}model`);
     const envJson  = localStorage.getItem(`${LS_PREFIX}envVars`);
@@ -341,7 +340,7 @@ export class UIManager {
     overlay.querySelector('#btn-binary-download')!.addEventListener('click', async () => {
       try {
         const buffer = await this.container.readFileBuffer(fullPath);
-        const blob = new Blob([buffer]);
+        const blob = new Blob([new Uint8Array(buffer)]);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -952,7 +951,7 @@ export class UIManager {
     if (!url) { urlInput.focus(); return; }
 
     // Get GITHUB_TOKEN from saved env vars
-    const config = this.getSavedConfig();
+    const config = this.readStoredConfig();
     const token = config?.envVars?.['GITHUB_TOKEN'] ?? '';
     if (!token) {
       alert('Please add a GITHUB_TOKEN in API Keys & Config before cloning.');
@@ -1094,13 +1093,24 @@ export class UIManager {
     const model    = localStorage.getItem(`${LS_PREFIX}model`);
     const envJson  = localStorage.getItem(`${LS_PREFIX}envVars`);
 
-    if (provider) {
+    if (provider && Object.hasOwn(PROVIDER_MODELS, provider)) {
       (document.getElementById('provider-select') as HTMLSelectElement).value = provider;
       this.populateModelOptions();
     }
-    if (model) setTimeout(() => {
-      (document.getElementById('model-select') as HTMLSelectElement).value = model;
-    }, 0);
+    if (model) {
+      const modelSel = document.getElementById('model-select') as HTMLSelectElement;
+      if (provider && isSelectableModel(provider, model)) {
+        modelSel.value = model;
+      } else {
+        // Never switch an existing session to another billable model on boot.
+        const prompt = new Option('Choose a replacement model', '', true, true);
+        prompt.disabled = true;
+        modelSel.prepend(prompt);
+        modelSel.value = '';
+        showMsg(document.getElementById('config-message')!,
+          'Your saved model is no longer listed. Choose a model and save to continue.', 'info');
+      }
+    }
 
     // Restore env var rows
     let envVars: Record<string, string> = {};
@@ -1133,6 +1143,11 @@ export class UIManager {
     const model    = (document.getElementById('model-select') as HTMLSelectElement).value;
     const envVars  = this.getEnvRows();
     const msg      = document.getElementById('config-message')!;
+
+    if (!isSelectableModel(provider, model)) {
+      showMsg(msg, 'Choose a model for this provider.', 'error');
+      return;
+    }
 
     if (Object.keys(envVars).length === 0) {
       showMsg(msg, 'At least one environment variable is required.', 'error');
