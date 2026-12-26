@@ -150,7 +150,7 @@ ClawLess is configured through environment variables passed to the `ClawContaine
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `OPENAI_API_KEY` | OpenAI API key |
 | `GOOGLE_AI_API_KEY` | Google AI API key |
-| `CLAWLESS_MODEL` | Model selection (e.g. `claude-sonnet-4-20250514`, `gpt-4o`) |
+| `CLAWLESS_MODEL` | Model selection (e.g. `anthropic:claude-sonnet-4-6`, `openai:gpt-5.2`) |
 
 All runtime state is persisted to `localStorage` under the `clawchef_` prefix, so sessions survive page reloads.
 
@@ -161,8 +161,10 @@ All runtime state is persisted to `localStorage` under the `clawchef_` prefix, s
 | Provider | Models |
 |---|---|
 | **Anthropic** | Claude Sonnet, Claude Opus, Claude Haiku |
-| **OpenAI** | GPT-4o, GPT-4, GPT-3.5 |
-| **Google** | Gemini Pro, Gemini Flash |
+| **OpenAI** | `openai:gpt-5.2` |
+| **Google** | `google:gemini-flash-latest` |
+
+If a saved model is no longer listed, the config panel keeps your environment variables and asks you to choose a replacement. Review pricing and account access before saving. Google's [latest alias](https://ai.google.dev/gemini-api/docs/models) can change which model runs.
 
 ## Roadmap
 
